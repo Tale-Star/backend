@@ -50,9 +50,11 @@ def test_openapi_lists_frontend_routes_and_consistent_responses(test_settings: S
         "Generative Media",
         "Content Library",
         "Media",
+        "Legal",
     }
     assert "/api/v1/library" in schema["paths"]
-    assert sum(len(operations) for operations in schema["paths"].values()) == 42
+    assert "/api/v1/legal/terms" in schema["paths"]
+    assert sum(len(operations) for operations in schema["paths"].values()) == 43
     assert schema["components"]["securitySchemes"]["HTTPBearer"] == {
         "type": "http",
         "scheme": "bearer",

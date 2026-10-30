@@ -52,7 +52,7 @@ def test_local_acestep_model_generates_audio() -> None:
         result = adapter.generate(
             {
                 "Caption": "A calm piano lullaby",
-                "Duration": 10,
+                "Duration": 30,
                 "Bpm": 72,
                 "Voice": "",
                 "Language": "English",
@@ -68,7 +68,7 @@ def test_local_acestep_model_generates_audio() -> None:
         assert result.content.startswith(b"fLaC")
         assert result.extension == ".flac"
         assert result.media_type == "audio/flac"
-        assert result.duration == 10.0
+        assert result.duration == 30.0
         assert result.bpm == 72
     finally:
         adapter.unload()

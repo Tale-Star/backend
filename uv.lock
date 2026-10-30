@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
 
 [[package]]
@@ -1117,6 +1117,7 @@ dependencies = [
     { name = "filelock" },
     { name = "huggingface-hub" },
     { name = "langid" },
+    { name = "pillow" },
     { name = "pwdlib", extra = ["argon2"] },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
@@ -1151,6 +1152,7 @@ requires-dist = [
     { name = "huggingface-hub", specifier = ">=0.28,<1" },
     { name = "langid", specifier = ">=1.1.6,<2" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.14,<2" },
+    { name = "pillow", specifier = ">=11,<13" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.2,<1" },
     { name = "pydantic-settings", specifier = ">=2.7,<3" },
     { name = "pyjwt", specifier = ">=2.10,<3" },

@@ -245,7 +245,7 @@ def test_library_references_search_favorites_and_ownership(
     ).json()
     music = api_client.post(
         "/api/v1/generations/music",
-        json={"Duration": 10, "Bpm": 90, "Language": "English", "Output": "instrumental"},
+        json={"Duration": 30, "Bpm": 90, "Language": "English", "Output": "instrumental"},
         headers=auth_headers,
     ).json()
     with api_app.state.session_factory() as session:

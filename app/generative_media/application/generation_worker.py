@@ -14,6 +14,10 @@ from app.generative_media.application.generation_ports import (
     MusicGeneratorPort,
 )
 from app.generative_media.domain.generation_job import GenerationJob, GenerationType
+from app.generative_media.domain.generation_policy import (
+    validate_image_content,
+    validate_music_duration,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +62,10 @@ class GenerationWorker:
             return None
 
         try:
+            if job.type is GenerationType.IMAGE:
+                validate_image_content(job.payload)
+            elif job.type is GenerationType.MUSIC:
+                validate_music_duration(job.payload)
             if self._runtime is not None:
                 self._runtime.activate(job.type)
             generated = self._generate(job)

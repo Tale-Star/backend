@@ -13,6 +13,7 @@ from time import perf_counter
 from typing import Any
 
 from app.generative_media.application.generation_ports import GeneratedMedia
+from app.generative_media.domain.generation_policy import validate_music_duration
 from app.generative_media.infrastructure.model_assets import download_acestep_checkpoints
 from app.shared.config.settings import Settings
 
@@ -88,6 +89,7 @@ class AceStepAdapter:
         self._dit_handler = None
 
     def generate(self, payload: dict[str, Any], seed: int | None) -> GeneratedMedia:
+        duration = validate_music_duration(payload)
         self.load()
         if self._dit_handler is None:
             raise RuntimeError("ACE-Step no está inicializado.")
@@ -108,7 +110,7 @@ class AceStepAdapter:
             instrumental=instrumental,
             bpm=payload.get("Bpm"),
             # ACE-Step 1.5.2 llama `duration` al campo antes conocido como audio_duration.
-            duration=float(payload.get("Duration", 10)),
+            duration=float(duration),
             vocal_language=language_code,
             seed=effective_seed,
             thinking=False,
@@ -183,7 +185,7 @@ class AceStepAdapter:
             extension=extension,
             media_type=mime_type,
             seed=effective_seed,
-            duration=float(payload.get("Duration", 10)),
+            duration=float(duration),
             bpm=payload.get("Bpm") if isinstance(payload.get("Bpm"), int) else None,
             language=language,
         )

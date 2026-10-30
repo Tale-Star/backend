@@ -43,7 +43,7 @@ IMAGE_REQUEST = {
 
 MUSIC_REQUEST = {
     "Caption": "A gentle night song",
-    "Duration": 10,
+    "Duration": 30,
     "Bpm": 120,
     "Voice": "Female · Powerful",
     "Language": "Español",
@@ -262,7 +262,7 @@ def test_music_worker_writes_a_valid_wav_file(
             generated_audio.getnframes()
             == MUSIC_REQUEST["Duration"] * FakeMusicGeneratorAdapter.sample_rate
         )
-    assert completed["result"]["duration"] == 10.0
+    assert completed["result"]["duration"] == 30.0
     assert completed["result"]["bpm"] == 120
     assert completed["result"]["language"] == "Español"
 

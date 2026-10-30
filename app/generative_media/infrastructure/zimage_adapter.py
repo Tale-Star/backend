@@ -11,7 +11,14 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+from PIL import Image
+
 from app.generative_media.application.generation_ports import GeneratedMedia
+from app.generative_media.domain.generation_policy import (
+    IMAGE_NEGATIVE_PROMPT,
+    IMAGE_POSITIVE_GUIDANCE,
+    validate_image_content,
+)
 from app.generative_media.infrastructure.model_assets import resolve_lora_asset
 from app.generative_media.infrastructure.prompt_translation import (
     PromptTranslator,
@@ -72,6 +79,13 @@ class ZImageAdapter:
             cache_dir=str(self._settings.model_cache_directory.resolve()),
             local_files_only=not self._settings.model_downloads_enabled,
         )
+        # Static flow-matching shift=1.0 (a factor, not 1 percent). This does not
+        # claim bit-for-bit equivalence to ComfyUI's `simple` sigma schedule.
+        pipeline.scheduler = diffusers.FlowMatchEulerDiscreteScheduler.from_config(
+            pipeline.scheduler.config,
+            shift=self._settings.zimage_scheduler_shift,
+            use_dynamic_shifting=False,
+        )
         if device == "cuda" and self._settings.zimage_cpu_offload:
             if self._settings.zimage_sequential_cpu_offload:
                 pipeline.enable_sequential_cpu_offload()
@@ -82,6 +96,10 @@ class ZImageAdapter:
         self._pipeline = pipeline
         self._torch = torch
         self._device = device
+        if self._settings.zimage_guidance_scale == 0:
+            logger.info(
+                "Turbo CFG disabled: negative_prompt is inactive; adult output review is required."
+            )
         logger.info(
             "Loaded Z-Image-Turbo device=%s dtype=%s cpu_offload=%s load_seconds=%.2f",
             device,
@@ -99,15 +117,19 @@ class ZImageAdapter:
         self._device = None
 
     def generate(self, payload: dict[str, Any], seed: int | None) -> GeneratedMedia:
+        validate_image_content(payload)
+        profile = self._resolve_profile(payload)
+        validate_image_content(profile.prompt_instruction)
         self.load()
         if self._pipeline is None or self._torch is None or self._device is None:
             raise RuntimeError("El pipeline Z-Image no está inicializado.")
         if self._settings.zimage_width % 16 or self._settings.zimage_height % 16:
             raise ValueError("ZIMAGE_WIDTH y ZIMAGE_HEIGHT deben ser múltiplos de 16.")
 
-        profile = self._resolve_profile(payload)
         self._apply_style_profile(profile)
         prompt = translate_prompt(self._prompt_translator, build_zimage_prompt(payload, profile))
+        validate_image_content(prompt)
+        prompt = f"{IMAGE_POSITIVE_GUIDANCE} {prompt}"
         effective_seed = seed if seed is not None else secrets.randbelow(4_294_967_296)
         generator = self._torch.Generator(device=self._device).manual_seed(effective_seed)
         cuda = getattr(self._torch, "cuda", None)
@@ -121,13 +143,30 @@ class ZImageAdapter:
             width=self._settings.zimage_width,
             height=self._settings.zimage_height,
             num_inference_steps=self._settings.zimage_inference_steps,
-            guidance_scale=0.0,
+            num_images_per_prompt=1,
+            guidance_scale=self._settings.zimage_guidance_scale,
+            negative_prompt=IMAGE_NEGATIVE_PROMPT,
             generator=generator,
         )
         if cuda_available and cuda is not None:
             cuda.synchronize()
         elapsed_seconds = perf_counter() - generation_started
         image = output.images[0]
+        source_width, source_height = image.width, image.height
+        upscale_started = perf_counter()
+        if self._settings.zimage_upscale_factor > 1:
+            factor = self._settings.zimage_upscale_factor
+            image = image.resize(
+                (source_width * factor, source_height * factor), Image.Resampling.LANCZOS
+            )
+        logger.info(
+            "Image resize source=%sx%s output=%sx%s method=lanczos seconds=%.3f",
+            source_width,
+            source_height,
+            image.width,
+            image.height,
+            perf_counter() - upscale_started,
+        )
         peak_memory_mib = (
             round(cuda.max_memory_reserved() / (1024 * 1024))
             if cuda_available and cuda is not None

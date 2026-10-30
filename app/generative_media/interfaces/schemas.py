@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.generative_media.domain.generation_job import GenerationStatus, GenerationType
+from app.generative_media.domain.generation_policy import MAX_MUSIC_SECONDS, MIN_MUSIC_SECONDS
 
 MAX_SEED = 4_294_967_295
 
@@ -38,7 +39,7 @@ class MusicGenerationRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     caption: str = Field(default="", max_length=4000, alias="Caption")
-    duration: int = Field(ge=10, le=600, alias="Duration")
+    duration: int = Field(ge=MIN_MUSIC_SECONDS, le=MAX_MUSIC_SECONDS, alias="Duration")
     bpm: int = Field(ge=30, le=300, alias="Bpm")
     voice: str = Field(default="", max_length=100, alias="Voice")
     language: Literal["Español", "English"] = Field(alias="Language")

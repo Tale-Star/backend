@@ -8,6 +8,10 @@ from app.generative_media.application.generation_ports import (
     StoredMediaAsset,
 )
 from app.generative_media.domain.generation_job import GenerationJob, GenerationType
+from app.generative_media.domain.generation_policy import (
+    validate_image_content,
+    validate_music_duration,
+)
 
 
 class GenerationJobService:
@@ -23,6 +27,10 @@ class GenerationJobService:
         seed: int | None,
         owner_id: UUID | None = None,
     ) -> GenerationJob:
+        if generation_type is GenerationType.IMAGE:
+            validate_image_content(payload)
+        elif generation_type is GenerationType.MUSIC:
+            validate_music_duration(payload)
         job = GenerationJob(type=generation_type, payload=payload, seed=seed, owner_id=owner_id)
         self._jobs.add(job)
         return job

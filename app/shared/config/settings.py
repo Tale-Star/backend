@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     zimage_width: int = Field(default=512, ge=256, le=1536, multiple_of=16)
     zimage_height: int = Field(default=512, ge=256, le=1536, multiple_of=16)
     zimage_inference_steps: int = Field(default=8, ge=1, le=50)
+    zimage_upscale_factor: int = Field(default=2, ge=1, le=2)
+    zimage_scheduler_shift: float = Field(default=1.0, gt=0, le=10)
+    zimage_guidance_scale: float = Field(default=0.0, ge=0, le=10)
     zimage_style_profiles_file: Path | None = None
     zimage_lora_directory: Path = Path("./data/model-cache/loras")
 

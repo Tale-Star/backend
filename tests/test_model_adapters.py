@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from PIL import Image
 
 import app.generative_media.infrastructure.acestep_adapter as acestep_module
 import app.generative_media.infrastructure.zimage_adapter as zimage_module
@@ -291,6 +292,16 @@ def test_zimage_adapter_preserves_seed_and_style_profile(tmp_path: Path) -> None
     assert "soft watercolor textures" in image_pipeline.arguments["prompt"]
     assert image_pipeline.loaded_lora == (str(lora_path.resolve()), "talestar-style-profile")
     assert image_pipeline.active_adapter == ("talestar-style-profile", 0.7)
+    assert result.width == 1024
+    assert result.height == 1024
+    assert image_pipeline.arguments["width"] == 512
+    assert image_pipeline.arguments["height"] == 512
+    assert image_pipeline.arguments["num_images_per_prompt"] == 1
+    assert image_pipeline.arguments["guidance_scale"] == 0.0
+    assert "bad anatomy" in image_pipeline.arguments["negative_prompt"]
+    assert "Child-appropriate" in image_pipeline.arguments["prompt"]
+    with Image.open(io.BytesIO(result.content)) as image:
+        assert image.size == (1024, 1024)
     assert result.seed == 42
     assert result.content.startswith(b"\x89PNG\r\n\x1a\n")
 
@@ -311,6 +322,8 @@ def test_zimage_load_uses_diffusers_supported_torch_dtype_argument(
             captured.update(kwargs)
             return cls()
 
+        scheduler = SimpleNamespace(config={})
+
         def to(self, device: str) -> None:
             assert device == "cpu"
 
@@ -319,7 +332,9 @@ def test_zimage_load_uses_diffusers_supported_torch_dtype_argument(
         "import_module",
         lambda module_name: {
             "torch": fake_torch,
-            "diffusers": SimpleNamespace(ZImagePipeline=FakePipeline),
+            "diffusers": SimpleNamespace(
+                ZImagePipeline=FakePipeline, FlowMatchEulerDiscreteScheduler=_FakeScheduler
+            ),
         }[module_name],
     )
     adapter = ZImageAdapter(
@@ -353,6 +368,8 @@ def test_zimage_turbo_uses_bfloat16_sequential_cpu_offload(
             captured.update(kwargs)
             return cls()
 
+        scheduler = SimpleNamespace(config={})
+
         def enable_sequential_cpu_offload(self) -> None:
             captured["sequential_offload"] = True
 
@@ -365,7 +382,9 @@ def test_zimage_turbo_uses_bfloat16_sequential_cpu_offload(
         "import_module",
         lambda module_name: {
             "torch": fake_torch,
-            "diffusers": SimpleNamespace(ZImagePipeline=FakePipeline),
+            "diffusers": SimpleNamespace(
+                ZImagePipeline=FakePipeline, FlowMatchEulerDiscreteScheduler=_FakeScheduler
+            ),
         }[module_name],
     )
     adapter = ZImageAdapter(
@@ -517,10 +536,19 @@ class _FakeZImagePipeline:
 
     def __call__(self, **kwargs: Any) -> SimpleNamespace:
         self.arguments = kwargs
-        return SimpleNamespace(images=[_FakeImage()])
+        return SimpleNamespace(
+            images=[Image.new("RGB", (kwargs["width"], kwargs["height"]), "white")]
+        )
 
     def load_lora_weights(self, path: str, adapter_name: str) -> None:
         self.loaded_lora = (path, adapter_name)
 
     def set_adapters(self, adapter_name: str, adapter_weights: float) -> None:
         self.active_adapter = (adapter_name, adapter_weights)
+
+
+class _FakeScheduler:
+    @classmethod
+    def from_config(cls, config: Any, **kwargs: Any) -> SimpleNamespace:
+        assert kwargs == {"shift": 1.0, "use_dynamic_shifting": False}
+        return SimpleNamespace(config={**config, **kwargs})

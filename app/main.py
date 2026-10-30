@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.health import router as health_router
 from app.api.health import versioned_router as versioned_health_router
+from app.api.terms import router as terms_router
 from app.content_library.interfaces.routes import router as content_library_router
 from app.creative_authoring.interfaces.routes import router as creative_authoring_router
 from app.generative_media.application.asset_storage import AssetStorage
@@ -55,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "including user-authored stories and AI-generated images and music."
         ),
         version="0.1.0",
+        terms_of_service="/api/v1/legal/terms",
         debug=app_settings.app_debug,
         lifespan=lifespan,
         openapi_tags=[
@@ -67,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {"name": "Generative Media", "description": "Asynchronous image and music jobs."},
             {"name": "Content Library", "description": "Saved content references and favorites."},
             {"name": "Media", "description": "Owned generated media assets."},
+            {"name": "Legal", "description": "Versioned terms and adult review obligations."},
         ],
     )
     application.state.settings = app_settings
@@ -90,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(health_router)
+    application.include_router(terms_router, prefix="/api/v1")
     application.include_router(versioned_health_router, prefix="/api/v1")
     application.include_router(identity_access_router, prefix="/api/v1")
     application.include_router(creative_authoring_router, prefix="/api/v1")
