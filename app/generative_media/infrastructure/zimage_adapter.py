@@ -209,7 +209,20 @@ class ZImageAdapter:
         if lora_path != self._loaded_lora_path:
             if self._loaded_lora_path is not None:
                 self._pipeline.unload_lora_weights()
-            self._pipeline.load_lora_weights(str(lora_path), adapter_name=self._lora_adapter_name)
+            safetensors = import_module("safetensors.torch")
+            weights = safetensors.load_file(str(lora_path), device="cpu")
+            normalized = normalize_zimage_lora(weights)
+            if normalized is not weights:
+                # AI Toolkit's alpha-free A/B format has unit intrinsic scaling,
+                # as in ComfyUI; only rename its model prefix, preserving tensors.
+                self._pipeline.load_lora_weights(normalized, adapter_name=self._lora_adapter_name)
+            else:
+                self._pipeline.load_lora_weights(
+                    str(lora_path.parent),
+                    weight_name=lora_path.name,
+                    adapter_name=self._lora_adapter_name,
+                    local_files_only=True,
+                )
             self._loaded_lora_path = lora_path
         self._pipeline.set_adapters(self._lora_adapter_name, adapter_weights=profile.lora_scale)
 
@@ -285,6 +298,19 @@ def build_zimage_prompt(
     ]
     prompt = ". ".join(part for part in parts if part)
     return prompt or "A colorful storybook illustration."
+
+
+def normalize_zimage_lora(weights: dict[str, Any]) -> dict[str, Any]:
+    """Map alpha-free AI Toolkit A/B weights to Diffusers without rescaling."""
+    suffixes = (".lora_A.weight", ".lora_B.weight")
+    if not weights or not all(
+        key.startswith("diffusion_model.") and key.endswith(suffixes) for key in weights
+    ):
+        return weights
+    return {
+        "transformer." + key.removeprefix("diffusion_model."): value
+        for key, value in weights.items()
+    }
 
 
 def _character_descriptions(value: Any) -> list[str]:

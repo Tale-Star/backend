@@ -244,7 +244,14 @@ def test_acestep_adapter_passes_turbo_parameters_to_public_inference_api(
     assert instrumental_config["audio_format"] == "flac"
 
 
-def test_zimage_adapter_preserves_seed_and_style_profile(tmp_path: Path) -> None:
+def test_zimage_adapter_preserves_seed_and_style_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        zimage_module,
+        "import_module",
+        lambda _name: SimpleNamespace(load_file=lambda *_args, **_kwargs: {}),
+    )
     profile_file = tmp_path / "profiles.json"
     lora_path = tmp_path / "watercolor.safetensors"
     lora_path.write_bytes(b"local test profile")
@@ -540,8 +547,11 @@ class _FakeZImagePipeline:
             images=[Image.new("RGB", (kwargs["width"], kwargs["height"]), "white")]
         )
 
-    def load_lora_weights(self, path: str, adapter_name: str) -> None:
-        self.loaded_lora = (path, adapter_name)
+    def load_lora_weights(
+        self, path: str, adapter_name: str, weight_name: str, local_files_only: bool
+    ) -> None:
+        assert local_files_only is True
+        self.loaded_lora = (str(Path(path) / weight_name), adapter_name)
 
     def set_adapters(self, adapter_name: str, adapter_weights: float) -> None:
         self.active_adapter = (adapter_name, adapter_weights)
@@ -552,3 +562,25 @@ class _FakeScheduler:
     def from_config(cls, config: Any, **kwargs: Any) -> SimpleNamespace:
         assert kwargs == {"shift": 1.0, "use_dynamic_shifting": False}
         return SimpleNamespace(config={**config, **kwargs})
+
+
+def test_alpha_free_ai_toolkit_lora_preserves_tensors_and_explicit_alpha_formats() -> None:
+    # Regression: Diffusers tries to pop .alpha when it sees diffusion_model.*,
+    # but Amelicart contains only A/B tensors with implicit unit scaling.
+    down, up = object(), object()
+    weights = {
+        "diffusion_model.layers.0.attention.to_q.lora_A.weight": down,
+        "diffusion_model.layers.0.attention.to_q.lora_B.weight": up,
+    }
+    normalized = zimage_module.normalize_zimage_lora(weights)
+    assert normalized == {
+        "transformer.layers.0.attention.to_q.lora_A.weight": down,
+        "transformer.layers.0.attention.to_q.lora_B.weight": up,
+    }
+    assert all(key.startswith("diffusion_model.") for key in weights)
+    with_alpha = {**weights, "diffusion_model.layers.0.attention.to_q.alpha": 8}
+    assert zimage_module.normalize_zimage_lora(with_alpha) is with_alpha
+    # Native Diffusers and Kohya formats must retain their existing loader path.
+    assert zimage_module.normalize_zimage_lora(normalized) is normalized
+    kohya = {"lora_unet_layers_0.lora_down.weight": down}
+    assert zimage_module.normalize_zimage_lora(kohya) is kohya
