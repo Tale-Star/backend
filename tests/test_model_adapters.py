@@ -47,6 +47,9 @@ def test_requested_loras_are_registered_with_turbo_downloads() -> None:
     }
     assert {asset.base_model for asset in LORA_ASSETS.values()} == {"z-image-turbo"}
     assert all(asset.download_url for asset in LORA_ASSETS.values())
+    for asset in LORA_ASSETS.values():
+        assert len(asset.sha256) == 64
+        assert len(bytes.fromhex(asset.sha256)) == 32
 
 
 def test_zimage_prompt_maps_frontend_fields_in_stable_order() -> None:

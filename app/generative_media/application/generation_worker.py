@@ -46,6 +46,8 @@ class GenerationWorker:
         if self._queue_lock is not None and not self._queue_lock.try_acquire():
             return None
         try:
+            if self._queue_lock is not None:
+                self._jobs.recover_interrupted()
             return self._run_locked()
         finally:
             if self._queue_lock is not None:

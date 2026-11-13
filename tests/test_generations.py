@@ -15,6 +15,7 @@ from app.generative_media.application.generation_ports import GeneratedMedia
 from app.generative_media.application.generation_worker import GenerationWorker
 from app.generative_media.domain.generation_job import (
     GenerationJob,
+    GenerationStatus,
     GenerationType,
 )
 from app.generative_media.infrastructure.fake_generators import (
@@ -440,6 +441,35 @@ def test_two_workers_cannot_claim_the_same_job(
         claims = list(executor.map(lambda _index: claim(), range(2)))
 
     assert sum(job is not None for job in claims) == 1
+
+
+def test_worker_requeues_processing_job_after_previous_worker_stops(
+    api_app: FastAPI,
+    api_client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    created = api_client.post(
+        "/api/v1/generations/images", json=IMAGE_REQUEST, headers=auth_headers
+    )
+    job_id = UUID(created.json()["id"])
+
+    with api_app.state.session_factory() as session:
+        repository = SqlAlchemyGenerationJobRepository(session)
+        abandoned = repository.claim_next()
+        assert abandoned is not None and abandoned.id == job_id
+        assert abandoned.status is GenerationStatus.PROCESSING
+
+        worker = GenerationWorker(
+            repository,
+            FakeImageGeneratorAdapter(),
+            FakeMusicGeneratorAdapter(),
+            LocalAssetStorage(api_app.state.settings.media_directory),
+            queue_lock=FileGenerationQueueLock(api_app.state.settings.gpu_queue_lock_path),
+        )
+        assert worker.run_once() == job_id
+
+    completed = api_client.get(f"/api/v1/generations/{job_id}", headers=auth_headers)
+    assert completed.json()["status"] == "Succeeded"
 
 
 def _worker(session: Session, storage: LocalAssetStorage) -> GenerationWorker:

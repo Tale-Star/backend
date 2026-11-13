@@ -63,6 +63,23 @@ class SqlAlchemyGenerationJobRepository(GenerationJobRepository):
         self._copy_to_record(job, record)
         self._session.commit()
 
+    def recover_interrupted(self) -> None:
+        """Requeues jobs abandoned by a worker while holding the exclusive queue lock."""
+        try:
+            self._session.execute(
+                update(GenerationJobRecord)
+                .where(GenerationJobRecord.status == GenerationStatus.PROCESSING.value)
+                .values(
+                    status=GenerationStatus.PENDING.value,
+                    started_at=None,
+                    error_message=None,
+                )
+            )
+            self._session.commit()
+        except Exception:
+            self._session.rollback()
+            raise
+
     def claim_next(self) -> GenerationJob | None:
         """Atomically changes one oldest Pending row to Processing."""
         candidate_id = (

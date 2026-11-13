@@ -54,7 +54,7 @@ LORA_ASSETS: dict[str, LoraAsset] = {
     "flat_color_zimage_base": LoraAsset(
         asset_id="flat_color_zimage_base",
         filename="zimagebase_flat_color_v2.1.safetensors",
-        sha256="8cbc55449e4b22121abd54c35dee02f059e4c4e9bfa0c86b8ded8c35b0ededdd6",
+        sha256="8cbc55449e4b22121abd54c35dee02f059e4c4e9bfa0c86b8ded8c35b0ededd6",
         # The published source lists Z-Image Base, and the project's owner verified
         # this exact file with the configured Turbo pipeline on the target machine.
         base_model="z-image-turbo",
