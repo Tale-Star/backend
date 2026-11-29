@@ -18,6 +18,7 @@ from app.creative_authoring.infrastructure.models import (
     StoryRecord,
     StyleProfileRecord,
 )
+from app.shared.database.errors import is_unique_violation
 
 
 class SqlAlchemyCreativeAuthoringRepository(CreativeAuthoringRepository):
@@ -267,7 +268,11 @@ class SqlAlchemyCreativeAuthoringRepository(CreativeAuthoringRepository):
 
 
 def _raise_page_integrity(error: IntegrityError) -> None:
-    if "creative_story_pages.story_id, creative_story_pages.page_number" in str(error):
+    if is_unique_violation(
+        error,
+        "uq_creative_story_pages_story_page_number",
+        "creative_story_pages.story_id, creative_story_pages.page_number",
+    ):
         raise DuplicatePageNumber from error
     raise error
 

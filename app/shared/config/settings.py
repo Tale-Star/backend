@@ -19,13 +19,14 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
         env_ignore_empty=True,
+        hide_input_in_errors=True,
     )
 
     app_name: str = "Tale Star API"
     app_env: Literal["local", "test", "production"] = "local"
     app_debug: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
-    database_url: str = "sqlite:///./data/talestar.db"
+    database_url: str = Field(default="sqlite:///./data/talestar.db", repr=False)
     assets_directory: Path = Path("./data/assets")
     media_directory: Path = Path("./data/media")
     gpu_queue_lock_path: Path = Path("./data/gpu-queue.lock")
@@ -86,10 +87,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_jwt_secret(self) -> Settings:
-        if self.app_env == "production" and self.jwt_secret_key.get_secret_value().startswith(
-            "development-only-"
-        ):
-            raise ValueError("JWT_SECRET_KEY debe configurarse fuera del valor de desarrollo.")
+        if self.app_env == "production":
+            secret = self.jwt_secret_key.get_secret_value().strip()
+            if secret.startswith("development-only-") or len(secret.encode()) < 32:
+                raise ValueError("JWT_SECRET_KEY requiere una clave privada de al menos 32 bytes.")
         return self
 
 

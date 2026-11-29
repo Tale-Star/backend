@@ -93,6 +93,46 @@ def test_parental_pin_is_hashed_and_validated(
         assert stored.parental_pin_hash.startswith("$argon2")
 
 
+def test_public_login_throttles_by_client_address(api_client: TestClient) -> None:
+    body = {"email": "demo@example.com", "password": "sample-wrong-password"}
+    for _ in range(10):
+        assert api_client.post("/api/v1/auth/login", json=body).status_code == 401
+
+    throttled = api_client.post(
+        "/api/v1/auth/login", json=body, headers={"X-Forwarded-For": "198.51.100.10"}
+    )
+    assert throttled.status_code == 429
+    assert 1 <= int(throttled.headers["Retry-After"]) <= 300
+
+
+def test_pin_validation_throttles_by_account(api_client: TestClient) -> None:
+    def register(email: str) -> dict[str, str]:
+        response = api_client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": email,
+                "display_name": "Test Account",
+                "password": "sample-password",
+                "parental_pin": "2468",
+            },
+        )
+        assert response.status_code == 201
+        return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+    path = "/api/v1/auth/parental-pin/validate"
+    first = register("first@example.com")
+    second = register("second@example.com")
+    for _ in range(5):
+        response = api_client.post(path, json={"pin": "0000"}, headers=first)
+        assert response.status_code == 200
+        assert response.json() == {"valid": False}
+
+    response = api_client.post(path, json={"pin": "2468"}, headers=first)
+    assert response.status_code == 429
+    assert 1 <= int(response.headers["Retry-After"]) <= 300
+    assert api_client.post(path, json={"pin": "2468"}, headers=second).json() == {"valid": True}
+
+
 def test_characters_and_scenarios_are_owned_and_editable(
     api_client: TestClient, auth_headers: dict[str, str]
 ) -> None:

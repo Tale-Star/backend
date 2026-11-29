@@ -6,15 +6,38 @@ from typing import Any
 
 from fastapi import Request
 from sqlalchemy import Engine, create_engine, event
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.shared.config.settings import Settings
 
 
+def get_database_url(settings: Settings) -> URL:
+    """Normaliza la URI del pooler para SQLAlchemy y exige TLS verificado en Supabase."""
+    try:
+        url = make_url(settings.database_url)
+    except (ArgumentError, ValueError):
+        raise ValueError("DATABASE_URL debe ser una URI válida de SQLite o PostgreSQL.") from None
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg")
+    if url.get_backend_name() == "postgresql":
+        host = (url.host or "").lower().rstrip(".")
+        if host.endswith(".pooler.supabase.com"):
+            if url.port not in (None, 5432):
+                raise ValueError("DATABASE_URL debe usar el pooler de sesión de Supabase (5432).")
+            if url.query.get("sslmode", "verify-full") != "verify-full":
+                raise ValueError("DATABASE_URL requiere sslmode=verify-full para Supabase.")
+            sslrootcert = url.query.get("sslrootcert", "system")
+            if not sslrootcert or not isinstance(sslrootcert, str):
+                raise ValueError("DATABASE_URL requiere un único sslrootcert para Supabase.")
+            url = url.update_query_dict({"sslmode": "verify-full", "sslrootcert": sslrootcert})
+    return url
+
+
 def create_database_engine(settings: Settings) -> Engine:
     """Crea el engine y activa pragmas seguros para SQLite local."""
-    url = make_url(settings.database_url)
+    url = get_database_url(settings)
     connect_args: dict[str, object] = {}
     is_memory_database = False
 
@@ -28,7 +51,7 @@ def create_database_engine(settings: Settings) -> Engine:
         if database and not is_memory_database and not database.startswith("file:"):
             Path(database).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
 
-    engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
+    engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True, hide_parameters=True)
 
     if url.get_backend_name() == "sqlite":
 

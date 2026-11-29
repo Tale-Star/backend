@@ -2,7 +2,8 @@ name: talestar-demo
 x-environment: &environment
   APP_ENV: production
   JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set a private jwt signing secret}
-  DATABASE_URL: sqlite:////var/lib/talestar/talestar.db
+  DATABASE_URL: ${DATABASE_URL:-sqlite:////var/lib/talestar/talestar.db}
+  FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
   MEDIA_DIRECTORY: /var/lib/talestar/media
   ASSETS_DIRECTORY: /var/lib/talestar/assets
   GPU_QUEUE_LOCK_PATH: /var/lib/talestar/demo-queue.lock
@@ -13,6 +14,14 @@ x-environment: &environment
   DEMO_FIXTURES_DIRECTORY: /app/fixtures
   DEMO_GENERATION_DELAY_SECONDS: ${DEMO_GENERATION_DELAY_SECONDS:-2}
   ZIMAGE_STYLE_PROFILES_FILE: /app/config/zimage-style-profiles.json
+x-volumes: &volumes
+  - demo-data:/var/lib/talestar
+  - type: bind
+    source: ${SUPABASE_CA_DIRECTORY:-./config}
+    target: /run/talestar-db-ca
+    read_only: true
+    bind:
+      create_host_path: false
 services:
   api:
     image: talestar-demo:local
@@ -22,7 +31,7 @@ services:
     environment: *environment
     command: ['sh','-c','alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000']
     ports: ['${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000']
-    volumes: [demo-data:/var/lib/talestar]
+    volumes: *volumes
     restart: unless-stopped
   worker:
     image: talestar-demo:local
@@ -31,7 +40,7 @@ services:
       disable: true
     environment: *environment
     command: ['python','-m','worker']
-    volumes: [demo-data:/var/lib/talestar]
+    volumes: *volumes
     depends_on:
       api:
         condition: service_healthy

@@ -17,6 +17,7 @@ dependencies = [
     "langid>=1.1.6,<2",
     "pydantic-settings>=2.7,<3",
     "pillow>=11,<13",
+    "psycopg[binary]>=3.2,<4",
     "pyjwt>=2.10,<3",
     "pwdlib[argon2]>=0.2,<1",
     "sqlalchemy>=2.0,<3",

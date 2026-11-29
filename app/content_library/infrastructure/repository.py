@@ -10,6 +10,7 @@ from app.content_library.application.ports import LibraryRepository
 from app.content_library.domain.errors import LibraryItemAlreadySaved
 from app.content_library.domain.models import LibraryItem, LibraryItemType
 from app.content_library.infrastructure.models import LibraryItemRecord
+from app.shared.database.errors import is_unique_violation
 
 
 class SqlAlchemyLibraryRepository(LibraryRepository):
@@ -22,7 +23,12 @@ class SqlAlchemyLibraryRepository(LibraryRepository):
             self._session.commit()
         except IntegrityError as error:
             self._session.rollback()
-            if "content_library_items.owner_id" in str(error):
+            if is_unique_violation(
+                error,
+                "uq_content_library_owner_resource",
+                "content_library_items.owner_id, content_library_items.item_type, "
+                "content_library_items.resource_id",
+            ):
                 raise LibraryItemAlreadySaved from error
             raise
 

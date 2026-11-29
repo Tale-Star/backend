@@ -26,6 +26,7 @@ from app.generative_media.infrastructure.local_asset_storage import LocalAssetSt
 from app.generative_media.interfaces.routes import media_router
 from app.generative_media.interfaces.routes import router as generation_router
 from app.identity_access.interfaces.routes import router as identity_access_router
+from app.identity_access.interfaces.throttling import AuthThrottle
 from app.shared.config.settings import Settings, get_settings
 from app.shared.database.session import create_database_engine, create_session_factory
 from app.shared.errors import install_exception_handlers
@@ -52,8 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(
         title="Tale Star Backend API",
         description=(
-            "Backend API for Tale Star's educational storytelling platform, "
-            "including user-authored stories and AI-generated images and music."
+            "Backend API for the Tale Star public demo. Accounts, parental PINs, "
+            "stories and library entries are persistent. Image and music jobs "
+            "return published samples from the demo catalog."
         ),
         version="0.1.0",
         terms_of_service="/api/v1/legal/terms",
@@ -75,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = app_settings
     application.state.engine = engine
     application.state.session_factory = session_factory
+    application.state.auth_throttle = AuthThrottle()
     media_storage = LocalAssetStorage(app_settings.media_directory)
     application.state.asset_storage = cast(AssetStorage, media_storage)
     application.state.generation_job_service_factory = _build_generation_job_service
