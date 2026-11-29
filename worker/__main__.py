@@ -13,6 +13,10 @@ from app.generative_media.infrastructure.fake_generators import (
     FakeImageGeneratorAdapter,
     FakeMusicGeneratorAdapter,
 )
+from app.generative_media.infrastructure.fixture_generators import (
+    FixtureImageGenerator,
+    FixtureMusicGenerator,
+)
 from app.generative_media.infrastructure.generation_job_repository import (
     SqlAlchemyGenerationJobRepository,
 )
@@ -54,18 +58,24 @@ def main() -> None:
         settings.music_generator,
         settings.media_directory,
     )
-    image_generator: ComfyUIAdapter | ZImageAdapter | FakeImageGeneratorAdapter
-    if settings.image_generator == "comfyui":
+    image_generator: (
+        ComfyUIAdapter | ZImageAdapter | FakeImageGeneratorAdapter | FixtureImageGenerator
+    )
+    if settings.image_generator == "fixture":
+        image_generator = FixtureImageGenerator(settings)
+    elif settings.image_generator == "comfyui":
         image_generator = ComfyUIAdapter(settings)
     elif settings.image_generator == "zimage":
         image_generator = ZImageAdapter(settings)
     else:
         image_generator = FakeImageGeneratorAdapter()
-    music_generator = (
-        AceStepAdapter(settings)
-        if settings.music_generator == "acestep"
-        else FakeMusicGeneratorAdapter()
-    )
+    music_generator: AceStepAdapter | FakeMusicGeneratorAdapter | FixtureMusicGenerator
+    if settings.music_generator == "fixture":
+        music_generator = FixtureMusicGenerator(settings)
+    elif settings.music_generator == "acestep":
+        music_generator = AceStepAdapter(settings)
+    else:
+        music_generator = FakeMusicGeneratorAdapter()
     # ComfyUI can stay resident across backend worker restarts. Release it
     # first if the new worker starts by processing an ACE-Step job.
     initially_active = (

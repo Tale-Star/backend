@@ -36,8 +36,10 @@ class Settings(BaseSettings):
     )
     jwt_access_token_minutes: int = Field(default=30, gt=0, le=1440)
 
-    image_generator: Literal["fake", "zimage", "comfyui"] = "fake"
-    music_generator: Literal["fake", "acestep"] = "fake"
+    image_generator: Literal["fake", "zimage", "comfyui", "fixture"] = "fixture"
+    music_generator: Literal["fake", "acestep", "fixture"] = "fixture"
+    demo_fixtures_directory: Path = Path("./fixtures")
+    demo_generation_delay_seconds: float = Field(default=2, ge=0, le=30)
     model_cache_directory: Path = Path("./data/model-cache")
     model_downloads_enabled: bool = True
     prompt_translation_model: str = "Helsinki-NLP/opus-mt-es-en"

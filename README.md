@@ -1,3 +1,5 @@
+> This is the CPU demonstration branch. Generation replays recorded media; accounts and data remain real. See [DEPLOY.md](DEPLOY.md) for the deployment instructions. The real GPU backend is on main.
+
 # Tale Star Backend
 
 Backend de Tale Star, plataforma educativa para crear cuentos ilustrados y gestionar imágenes y música generadas con IA.

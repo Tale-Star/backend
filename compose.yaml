@@ -1,102 +1,41 @@
-name: talestar
-
-x-app-environment: &app-environment
-  APP_ENV: ${APP_ENV:-local}
-  APP_DEBUG: ${APP_DEBUG:-false}
-  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+name: talestar-demo
+x-environment: &environment
+  APP_ENV: production
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set a private jwt signing secret}
   DATABASE_URL: sqlite:////var/lib/talestar/talestar.db
-  ASSETS_DIRECTORY: /var/lib/talestar/assets
   MEDIA_DIRECTORY: /var/lib/talestar/media
-  GPU_QUEUE_LOCK_PATH: /var/lib/talestar/gpu-queue.lock
-  CORS_ORIGINS: "${CORS_ORIGINS:-[\"http://localhost:5173\",\"http://127.0.0.1:5173\"]}"
-  SQLITE_BUSY_TIMEOUT_MS: ${SQLITE_BUSY_TIMEOUT_MS:-5000}
-  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-development-only-change-this-jwt-secret-before-deployment-32chars}
-  JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-30}
-
+  ASSETS_DIRECTORY: /var/lib/talestar/assets
+  GPU_QUEUE_LOCK_PATH: /var/lib/talestar/demo-queue.lock
+  CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}'
+  IMAGE_GENERATOR: fixture
+  MUSIC_GENERATOR: fixture
+  MODEL_DOWNLOADS_ENABLED: 'false'
+  DEMO_FIXTURES_DIRECTORY: /app/fixtures
+  DEMO_GENERATION_DELAY_SECONDS: ${DEMO_GENERATION_DELAY_SECONDS:-2}
+  ZIMAGE_STYLE_PROFILES_FILE: /app/config/zimage-style-profiles.json
 services:
   api:
-    image: talestar-api:local
+    image: talestar-demo:local
     build:
       context: .
-      dockerfile: Dockerfile.api
-    container_name: talestar-api
-    environment:
-      <<: *app-environment
-      PORT: ${API_CONTAINER_PORT:-8000}
-    ports:
-      - "${API_PORT:-8000}:${API_CONTAINER_PORT:-8000}"
-    volumes:
-      - talestar-data:/var/lib/talestar
+      dockerfile: Dockerfile.deploy
+    environment: *environment
+    command: ['sh','-c','alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000']
+    ports: ['${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8000}:8000']
+    volumes: [demo-data:/var/lib/talestar]
     restart: unless-stopped
-
   worker:
-    image: talestar-worker:local
-    build:
-      context: .
-      dockerfile: Dockerfile.worker
-    container_name: talestar-worker
-    environment:
-      <<: *app-environment
-      IMAGE_GENERATOR: ${IMAGE_GENERATOR:-comfyui}
-      COMFYUI_URL: ${COMFYUI_URL:-http://host.docker.internal:8188}
-      COMFYUI_UNET_NAME: ${COMFYUI_UNET_NAME:-z_image_turbo_bf16.safetensors}
-      COMFYUI_CLIP_NAME: ${COMFYUI_CLIP_NAME:-qwen_3_4b.safetensors}
-      COMFYUI_VAE_NAME: ${COMFYUI_VAE_NAME:-ae.safetensors}
-      COMFYUI_WIDTH: ${COMFYUI_WIDTH:-512}
-      COMFYUI_HEIGHT: ${COMFYUI_HEIGHT:-512}
-      COMFYUI_INFERENCE_STEPS: ${COMFYUI_INFERENCE_STEPS:-8}
-      COMFYUI_GUIDANCE_SCALE: ${COMFYUI_GUIDANCE_SCALE:-1.0}
-      COMFYUI_SCHEDULER_SHIFT: ${COMFYUI_SCHEDULER_SHIFT:-1.0}
-      COMFYUI_SAMPLER: ${COMFYUI_SAMPLER:-euler}
-      COMFYUI_SCHEDULER: ${COMFYUI_SCHEDULER:-simple}
-      COMFYUI_UPSCALE_FACTOR: ${COMFYUI_UPSCALE_FACTOR:-2}
-      COMFYUI_TIMEOUT_SECONDS: ${COMFYUI_TIMEOUT_SECONDS:-900}
-      COMFYUI_HANDOFF_TIMEOUT_SECONDS: ${COMFYUI_HANDOFF_TIMEOUT_SECONDS:-45}
-      MUSIC_GENERATOR: ${MUSIC_GENERATOR:-acestep}
-      MODEL_CACHE_DIRECTORY: /cache/huggingface
-      MODEL_DOWNLOADS_ENABLED: ${MODEL_DOWNLOADS_ENABLED:-true}
-      PROMPT_TRANSLATION_CPU_THREADS: ${PROMPT_TRANSLATION_CPU_THREADS:-2}
-      PROMPT_TRANSLATION_MODEL: ${PROMPT_TRANSLATION_MODEL:-Helsinki-NLP/opus-mt-es-en}
-      ZIMAGE_MODEL_PATH: ${ZIMAGE_MODEL_PATH:-Tongyi-MAI/Z-Image-Turbo}
-      ZIMAGE_STYLE_PROFILES_FILE: /app/config/zimage-style-profiles.json
-      ZIMAGE_LORA_DIRECTORY: /models/loras
-      ZIMAGE_DEVICE: ${ZIMAGE_DEVICE:-cuda}
-      ZIMAGE_DTYPE: ${ZIMAGE_DTYPE:-bfloat16}
-      ZIMAGE_CPU_OFFLOAD: ${ZIMAGE_CPU_OFFLOAD:-true}
-      ZIMAGE_SEQUENTIAL_CPU_OFFLOAD: ${ZIMAGE_SEQUENTIAL_CPU_OFFLOAD:-true}
-      ZIMAGE_WIDTH: ${ZIMAGE_WIDTH:-512}
-      ZIMAGE_HEIGHT: ${ZIMAGE_HEIGHT:-512}
-      ZIMAGE_INFERENCE_STEPS: ${ZIMAGE_INFERENCE_STEPS:-8}
-      ZIMAGE_UPSCALE_FACTOR: ${ZIMAGE_UPSCALE_FACTOR:-2}
-      ZIMAGE_SCHEDULER_SHIFT: ${ZIMAGE_SCHEDULER_SHIFT:-1.0}
-      ZIMAGE_GUIDANCE_SCALE: ${ZIMAGE_GUIDANCE_SCALE:-0.0}
-      ACESTEP_PROJECT_ROOT: /opt/ace-step
-      ACESTEP_MODEL_CONFIG: ${ACESTEP_MODEL_CONFIG:-acestep-v15-turbo}
-      ACESTEP_DEVICE: ${ACESTEP_DEVICE:-cuda}
-      ACESTEP_OFFLOAD_TO_CPU: ${ACESTEP_OFFLOAD_TO_CPU:-true}
-      ACESTEP_OFFLOAD_DIT_TO_CPU: ${ACESTEP_OFFLOAD_DIT_TO_CPU:-true}
-      ACESTEP_QUANTIZATION: ${ACESTEP_QUANTIZATION:-none}
-    volumes:
-      - talestar-data:/var/lib/talestar
-      - type: bind
-        source: ${MODEL_CACHE_HOST_PATH:-${MODEL_CACHE_DIRECTORY:-../model-cache/huggingface}}
-        target: /cache/huggingface
-      - type: bind
-        source: ${ZIMAGE_LORA_HOST_PATH:-../models/zimage/loras}
-        target: /models/loras
-      - type: bind
-        source: ${ACESTEP_MODEL_HOST_PATH:-${ACESTEP_PROJECT_ROOT:-../models/acestep}/checkpoints}
-        target: /opt/ace-step/checkpoints
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
+    image: talestar-demo:local
+    pull_policy: never
+    healthcheck:
+      disable: true
+    environment: *environment
+    command: ['python','-m','worker']
+    volumes: [demo-data:/var/lib/talestar]
+    depends_on:
+      api:
+        condition: service_healthy
     init: true
     restart: unless-stopped
-    stop_grace_period: 15m
-
 volumes:
-  talestar-data:
+  demo-data:

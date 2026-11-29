@@ -50,3 +50,4 @@ gradio_outputs
 *.log
 Thumbs.db
 Desktop.ini
+!fixtures/music/*.flac

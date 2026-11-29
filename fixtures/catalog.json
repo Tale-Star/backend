@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "description": "Pre-generated Tale Star demonstration media; no inference is performed in deploy mode.",
+  "images": [
+    {
+      "file": "images/image-01.png",
+      "title": "Una luz en el bosque",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "32dd974354b718b4dad5e0a4da01d668942b760dab6b3e7bf036fac6ef2cd6a5"
+    },
+    {
+      "file": "images/image-02.png",
+      "title": "Los amigos ayudan",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "f26550f781626e5179dc31d5f5a01aaae8fde57b9175d682f52c4d4b67cc7981"
+    },
+    {
+      "file": "images/image-03.png",
+      "title": "Juntos a la colina",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "6b2bfab2306860982d7047e23f633710278b021f33d2863b9f2826d7ce4166bc"
+    },
+    {
+      "file": "images/image-04.png",
+      "title": "Una estrella feliz",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "7132b499793b46cdd07abda7e71767ce3c71b06458597382a1c819b6250e5b24"
+    },
+    {
+      "file": "images/image-05.png",
+      "title": "Amigos en el jardín 1",
+      "width": 720,
+      "height": 720,
+      "sha256": "da2cc5491a4e36e143789431923cb57517603163bd3925e349ba60cd43d1409e"
+    },
+    {
+      "file": "images/image-06.png",
+      "title": "Amigos en el jardín 2",
+      "width": 720,
+      "height": 720,
+      "sha256": "358f5adf944174b0903b606885582ee2e91ed2e7639dd5be3c1be04b8e58bcea"
+    },
+    {
+      "file": "images/image-07.png",
+      "title": "Amigos en el jardín 3",
+      "width": 720,
+      "height": 720,
+      "sha256": "41cfdd560d92fe2be96e61b3183ee602981a081383264688f80482fc83f1e375"
+    },
+    {
+      "file": "images/image-08.png",
+      "title": "Amigos en el jardín 4",
+      "width": 720,
+      "height": 720,
+      "sha256": "630eccd563ccec23434996b0a888ebf56ab0662db275c30457f55ffc4b4bf801"
+    },
+    {
+      "file": "images/image-09.png",
+      "title": "Amigos en el jardín 5",
+      "width": 720,
+      "height": 720,
+      "sha256": "d020193a1c4b965fcdb5fae1b394f62a3b70dc6058fc5cfefbd87bb82eb74af6"
+    },
+    {
+      "file": "images/image-10.png",
+      "title": "Amigos en el jardín 6",
+      "width": 720,
+      "height": 720,
+      "sha256": "660a6274e6ca35cb53afa74a11c97ac4e21644ff8fa11d2021c0cf746f0ccffd"
+    },
+    {
+      "file": "images/image-11.png",
+      "title": "Amigos en el jardín 7",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "47a38b510e0f860d6a5257624b5cb57e98eed6f0d06e5ae8a997745302e1a6ce"
+    },
+    {
+      "file": "images/image-12.png",
+      "title": "Amigos en el jardín 8",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "f4f4a6a05fc995a0f19f2656b00ff795fccc9bb83f007bf7450f055f77bfba6f"
+    },
+    {
+      "file": "images/image-13.png",
+      "title": "Amigos en el jardín 9",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "3cbcdafc7784095b16eefc83e34fea1458a93328c9c6fdf4cc03babcf8cc709b"
+    },
+    {
+      "file": "images/image-14.png",
+      "title": "Amigos en el jardín 10",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "fca73a881fcc9012636eb16252c2bf21c9cc96c406b58e1fb06c264947a67525"
+    },
+    {
+      "file": "images/image-15.png",
+      "title": "Amigos en el jardín 11",
+      "width": 720,
+      "height": 720,
+      "sha256": "414aac4345fe5892cfb8138e5dd8f2e51875cb9118c6d93a3aaebb268bdd0d18"
+    },
+    {
+      "file": "images/image-16.png",
+      "title": "Amigos en el jardín 12",
+      "width": 720,
+      "height": 720,
+      "sha256": "3e58e0b9ed854eafcdb4ef297303f6164e379765ec0f2e6bbb51284bd44faa8c"
+    },
+    {
+      "file": "images/image-17.png",
+      "title": "Amigos en el jardín 13",
+      "width": 720,
+      "height": 720,
+      "sha256": "96bfb943f979dd8ba5ae47336e0377d96ffe434a92d2e15c0c51c800aba3dbe0"
+    }
+  ],
+  "music": [
+    {
+      "file": "music/song-01.flac",
+      "title": "Brilla, estrellita · melodía 1",
+      "duration": 30.0,
+      "bpm": 160,
+      "language": "Español",
+      "sha256": "792f7b8169ed6b73cc6cf7d0d9f04cd7182477602e143c25d147006b06868b81"
+    },
+    {
+      "file": "music/song-02.flac",
+      "title": "Brilla, estrellita · melodía 2",
+      "duration": 30.0,
+      "bpm": 100,
+      "language": "Español",
+      "sha256": "2461a863a2dc97fc867f2b442fbd3c0f3820e5f3c40e3981bf88e2910fef390c"
+    },
+    {
+      "file": "music/song-03.flac",
+      "title": "Brilla, estrellita · melodía 3",
+      "duration": 30.0,
+      "bpm": 100,
+      "language": "Español",
+      "sha256": "82bcb6d0272c1cbf36d74b5059100a6de180b7600433ea1bfc555aae3161c8b5"
+    },
+    {
+      "file": "music/song-04.flac",
+      "title": "Brilla, estrellita · melodía 4",
+      "duration": 30.0,
+      "bpm": 100,
+      "language": "Español",
+      "sha256": "d3b541e08e244e430632b42db4dcee9d2b363c70af29d91190b3820d8e18698a"
+    }
+  ],
+  "stories": [
+    {
+      "title": "La estrellita perdida",
+      "description": "Luna y sus amigos ayudan a una estrella a volver al cielo.",
+      "pages": [
+        {
+          "text": "Luna vio una estrellita en el suelo. —¿Te ayudo? —preguntó.",
+          "image": "images/image-01.png"
+        },
+        {
+          "text": "Nico trajo una hoja. Pipo cantó una canción.",
+          "image": "images/image-02.png"
+        },
+        {
+          "text": "Los tres subieron a la colina. La estrella brilló.",
+          "image": "images/image-03.png"
+        },
+        {
+          "text": "La estrellita volvió al cielo. —¡Gracias, amigos!",
+          "image": "images/image-04.png"
+        }
+      ]
+    },
+    {
+      "title": "Una manzana para dos",
+      "description": "Un conejito descubre la alegría de compartir.",
+      "pages": [
+        {
+          "text": "Nico encontró una manzana roja.",
+          "image": "images/image-05.png"
+        },
+        {
+          "text": "Su amigo Pipo tenía hambre.",
+          "image": "images/image-06.png"
+        },
+        {
+          "text": "Nico partió la manzana en dos.",
+          "image": "images/image-07.png"
+        },
+        {
+          "text": "¡Compartir sabe muy bien!",
+          "image": "images/image-08.png"
+        }
+      ]
+    },
+    {
+      "title": "El paseo de Luna",
+      "description": "Un paseo cortito lleno de amistad y flores.",
+      "pages": [
+        {
+          "text": "Luna salió a pasear.",
+          "image": "images/image-01.png"
+        },
+        {
+          "text": "Nico y Pipo fueron con ella.",
+          "image": "images/image-02.png"
+        },
+        {
+          "text": "Juntos vieron muchas flores.",
+          "image": "images/image-03.png"
+        },
+        {
+          "text": "Volvieron a casa muy felices.",
+          "image": "images/image-04.png"
+        }
+      ]
+    },
+    {
+      "title": "Un jardín de amigos",
+      "description": "Los amigos cuidan un jardín y celebran juntos.",
+      "pages": [
+        {
+          "text": "Pipo encontró un jardín.",
+          "image": "images/image-05.png"
+        },
+        {
+          "text": "Nico llevó agua para las flores.",
+          "image": "images/image-06.png"
+        },
+        {
+          "text": "Luna preparó una merienda.",
+          "image": "images/image-07.png"
+        },
+        {
+          "text": "¡Qué bonito es estar juntos!",
+          "image": "images/image-08.png"
+        }
+      ]
+    }
+  ]
+}
