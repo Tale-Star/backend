@@ -23,12 +23,14 @@ class SequentialGenerationRuntime(GenerationRuntimePort):
         self,
         image_adapter: RuntimeManagedAdapter,
         music_adapter: RuntimeManagedAdapter,
+        *,
+        initially_active: GenerationType | None = None,
     ) -> None:
         self._adapters = {
             GenerationType.IMAGE: image_adapter,
             GenerationType.MUSIC: music_adapter,
         }
-        self._active: GenerationType | None = None
+        self._active = initially_active
 
     def activate(self, generation_type: GenerationType) -> None:
         if generation_type is self._active:

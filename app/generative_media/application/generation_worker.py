@@ -1,6 +1,7 @@
 """Procesador de un job por iteración, compartido por el worker local."""
 
 import logging
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -63,14 +64,20 @@ class GenerationWorker:
         if job is None:
             return None
 
+        processing_started = perf_counter()
+        activation_seconds = generation_seconds = None
         try:
             if job.type is GenerationType.IMAGE:
                 validate_image_content(job.payload)
             elif job.type is GenerationType.MUSIC:
                 validate_music_duration(job.payload)
+            activation_started = perf_counter()
             if self._runtime is not None:
                 self._runtime.activate(job.type)
+            generation_started = perf_counter()
+            activation_seconds = round(generation_started - activation_started, 3)
             generated = self._generate(job)
+            generation_seconds = round(perf_counter() - generation_started, 3)
             asset_id = uuid4()
             asset_path = self._asset_storage.save(
                 asset_id, generated.extension, generated.content, job.owner_id
@@ -103,6 +110,23 @@ class GenerationWorker:
             logger.exception("Falló GenerationJob %s", job.id)
 
         self._jobs.save(job)
+        queue_seconds = (
+            round((job.started_at - job.created_at).total_seconds(), 3)
+            if job.started_at is not None
+            else None
+        )
+        logger.info(
+            "GenerationJob id=%s type=%s status=%s attempt=%s queue_seconds=%s "
+            "activation_seconds=%s generation_seconds=%s processing_seconds=%.3f",
+            job.id,
+            job.type,
+            job.status,
+            job.attempts,
+            queue_seconds,
+            activation_seconds,
+            generation_seconds,
+            perf_counter() - processing_started,
+        )
         return job.id
 
     def _generate(self, job: GenerationJob) -> GeneratedMedia:

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.generative_media.infrastructure.acestep_adapter import AceStepAdapter
+from app.generative_media.infrastructure.comfyui_adapter import ComfyUIAdapter
 from app.generative_media.infrastructure.zimage_adapter import ZImageAdapter
 from app.shared.config.settings import Settings
 
@@ -30,8 +31,25 @@ def test_local_zimage_model_generates_png() -> None:
             {"FreePrompt": "small red apple on a white table", "Style": "photorealistic"}, 13
         )
         assert result.content.startswith(b"\x89PNG\r\n\x1a\n")
-        assert result.width == settings.zimage_width
-        assert result.height == settings.zimage_height
+        assert result.width == settings.zimage_width * settings.zimage_upscale_factor
+        assert result.height == settings.zimage_height * settings.zimage_upscale_factor
+    finally:
+        adapter.unload()
+
+
+def test_local_comfyui_model_generates_png() -> None:
+    settings = Settings(model_downloads_enabled=False)
+    if settings.image_generator != "comfyui":
+        pytest.skip("IMAGE_GENERATOR debe ser comfyui")
+    adapter = ComfyUIAdapter(settings)
+    try:
+        result = adapter.generate(
+            {"FreePrompt": "small red apple on a white table", "Style": "Flat Color"}, 17
+        )
+        assert result.content.startswith(b"\x89PNG\r\n\x1a\n")
+        assert result.width == settings.comfyui_width * settings.comfyui_upscale_factor
+        assert result.height == settings.comfyui_height * settings.comfyui_upscale_factor
+        assert result.seed == 17
     finally:
         adapter.unload()
 

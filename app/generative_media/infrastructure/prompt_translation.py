@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from importlib import import_module
+from time import perf_counter
 from typing import Any
 
 import langid  # type: ignore[import-untyped]
 
 from app.shared.config.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 SPANISH_MARKERS = frozenset(
     {
@@ -58,56 +62,96 @@ class PromptTranslator:
         self._torch: Any | None = None
 
     def translate_if_spanish(self, text: str) -> str:
+        started = perf_counter()
         if not text.strip() or not _is_spanish(text):
             return text
-        self._load()
-        if self._model is None or self._tokenizer is None:
-            return text
+        detection_seconds = perf_counter() - started
+        if self._torch is None:
+            logger.info("Loading PyTorch for Marian CPU translation")
+            import_started = perf_counter()
+            self._torch = import_module("torch")
+            logger.info("Marian PyTorch import_seconds=%.3f", perf_counter() - import_started)
+        torch = self._torch
+        original_threads = torch.get_num_threads()
+        translation_threads = min(original_threads, self._settings.prompt_translation_cpu_threads)
+        if translation_threads < original_threads:
+            torch.set_num_threads(translation_threads)
 
-        translations: list[str] = []
-        for chunk in _chunks(text):
-            encoded = self._tokenizer(
-                chunk,
-                return_tensors="pt",
-                truncation=True,
-                max_length=512,
+        cold = self._model is None
+        load_started = perf_counter()
+        try:
+            self._load()
+            if self._model is None or self._tokenizer is None:
+                raise RuntimeError("El traductor Marian no está inicializado.")
+
+            chunks = _chunks(text)
+            translations: list[str] = []
+            inference_started = perf_counter()
+            logger.info(
+                "Marian CPU inference started threads=%s chunks=%s cold=%s",
+                translation_threads,
+                len(chunks),
+                cold,
             )
-            generated = self._model.generate(**encoded, max_new_tokens=512, num_beams=1)
-            translations.append(self._tokenizer.decode(generated[0], skip_special_tokens=True))
+            with torch.inference_mode():
+                for chunk in chunks:
+                    encoded = self._tokenizer(
+                        chunk,
+                        return_tensors="pt",
+                        truncation=True,
+                        max_length=512,
+                    )
+                    generated = self._model.generate(**encoded, max_new_tokens=512, num_beams=1)
+                    translations.append(
+                        self._tokenizer.decode(generated[0], skip_special_tokens=True)
+                    )
+            inference_seconds = perf_counter() - inference_started
+        finally:
+            if translation_threads < original_threads:
+                torch.set_num_threads(original_threads)
+
+        logger.info(
+            "Marian CPU translation cold=%s threads=%s original_threads=%s "
+            "detection_seconds=%.3f load_seconds=%.3f inference_seconds=%.3f total_seconds=%.3f",
+            cold,
+            translation_threads,
+            original_threads,
+            detection_seconds,
+            inference_started - load_started,
+            inference_seconds,
+            perf_counter() - started,
+        )
         return " ".join(part.strip() for part in translations if part.strip())
 
     def _load(self) -> None:
         if self._model is not None:
             return
-        torch = import_module("torch")
+        logger.info("Loading Transformers for Marian CPU translation")
+        import_started = perf_counter()
         transformers = import_module("transformers")
+        logger.info("Marian Transformers import_seconds=%.3f", perf_counter() - import_started)
         cache_directory = self._settings.model_cache_directory.expanduser().resolve()
         cache_directory.mkdir(parents=True, exist_ok=True)
         local_files_only = not self._settings.model_downloads_enabled
-        self._tokenizer = transformers.AutoTokenizer.from_pretrained(
+        logger.info("Loading Marian tokenizer local_only=%s", local_files_only)
+        tokenizer_started = perf_counter()
+        tokenizer = transformers.AutoTokenizer.from_pretrained(
             self._settings.prompt_translation_model,
             cache_dir=str(cache_directory),
             local_files_only=local_files_only,
         )
-        self._model = transformers.AutoModelForSeq2SeqLM.from_pretrained(
+        logger.info("Marian tokenizer load_seconds=%.3f", perf_counter() - tokenizer_started)
+        logger.info("Loading Marian weights on CPU")
+        weights_started = perf_counter()
+        model = transformers.AutoModelForSeq2SeqLM.from_pretrained(
             self._settings.prompt_translation_model,
             cache_dir=str(cache_directory),
             local_files_only=local_files_only,
         ).to("cpu")
-        self._model.eval()
-        self._torch = torch
-
-
-def translate_prompt(translator: PromptTranslator, text: str) -> str:
-    """Runs model inference without autograd while keeping the translator injectable."""
-    if not text.strip() or not _is_spanish(text):
-        return translator.translate_if_spanish(text)
-    translator._load()
-    torch = translator._torch
-    if torch is None:
-        return translator.translate_if_spanish(text)
-    with torch.inference_mode():
-        return translator.translate_if_spanish(text)
+        model.eval()
+        logger.info("Marian weights load_seconds=%.3f", perf_counter() - weights_started)
+        self._tokenizer = tokenizer
+        self._model = model
 
 
 def _chunks(text: str, limit: int = 850) -> list[str]:

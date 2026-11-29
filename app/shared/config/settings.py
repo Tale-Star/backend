@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,11 +36,12 @@ class Settings(BaseSettings):
     )
     jwt_access_token_minutes: int = Field(default=30, gt=0, le=1440)
 
-    image_generator: Literal["fake", "zimage"] = "fake"
+    image_generator: Literal["fake", "zimage", "comfyui"] = "fake"
     music_generator: Literal["fake", "acestep"] = "fake"
     model_cache_directory: Path = Path("./data/model-cache")
     model_downloads_enabled: bool = True
     prompt_translation_model: str = "Helsinki-NLP/opus-mt-es-en"
+    prompt_translation_cpu_threads: int = Field(default=2, ge=1)
 
     zimage_model_path: str = "Tongyi-MAI/Z-Image-Turbo"
     zimage_model_variant: Literal["z-image-turbo"] = "z-image-turbo"
@@ -56,6 +57,21 @@ class Settings(BaseSettings):
     zimage_guidance_scale: float = Field(default=0.0, ge=0, le=10)
     zimage_style_profiles_file: Path | None = None
     zimage_lora_directory: Path = Path("./data/model-cache/loras")
+
+    comfyui_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:8188")
+    comfyui_unet_name: str = Field(default="z_image_turbo_bf16.safetensors", min_length=1)
+    comfyui_clip_name: str = Field(default="qwen_3_4b.safetensors", min_length=1)
+    comfyui_vae_name: str = Field(default="ae.safetensors", min_length=1)
+    comfyui_width: int = Field(default=720, ge=256, le=1536, multiple_of=16)
+    comfyui_height: int = Field(default=720, ge=256, le=1536, multiple_of=16)
+    comfyui_inference_steps: int = Field(default=12, ge=1, le=50)
+    comfyui_guidance_scale: float = Field(default=1.0, ge=0, le=10)
+    comfyui_scheduler_shift: float = Field(default=1.0, gt=0, le=10)
+    comfyui_sampler: str = Field(default="euler", min_length=1)
+    comfyui_scheduler: str = Field(default="simple", min_length=1)
+    comfyui_upscale_factor: int = Field(default=1, ge=1, le=2)
+    comfyui_timeout_seconds: float = Field(default=900, gt=0)
+    comfyui_handoff_timeout_seconds: float = Field(default=45, gt=0)
 
     acestep_project_root: Path | None = None
     acestep_model_config: str = "acestep-v15-turbo"

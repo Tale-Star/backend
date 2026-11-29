@@ -64,8 +64,8 @@ LORA_ASSETS: dict[str, LoraAsset] = {
 }
 
 
-def resolve_lora_asset(settings: Settings, asset_id: str) -> Path:
-    """Returns a verified LoRA path, downloading only when explicitly enabled."""
+def get_lora_asset(settings: Settings, asset_id: str) -> LoraAsset:
+    """Resolves a registered LoRA compatible with the configured model."""
     asset = LORA_ASSETS.get(asset_id)
     if asset is None:
         raise ValueError(f"Unknown Z-Image LoRA asset: {asset_id}")
@@ -75,6 +75,12 @@ def resolve_lora_asset(settings: Settings, asset_id: str) -> Path:
             f"{settings.zimage_model_variant}. Choose a LoRA trained for the active model."
         )
 
+    return asset
+
+
+def resolve_lora_asset(settings: Settings, asset_id: str) -> Path:
+    """Returns a verified LoRA path, downloading only when explicitly enabled."""
+    asset = get_lora_asset(settings, asset_id)
     destination = settings.zimage_lora_directory.expanduser() / asset.filename
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.is_file():

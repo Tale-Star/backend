@@ -6,7 +6,9 @@ from threading import Event
 from types import FrameType
 
 from app.generative_media.application.generation_worker import GenerationWorker
+from app.generative_media.domain.generation_job import GenerationType
 from app.generative_media.infrastructure.acestep_adapter import AceStepAdapter
+from app.generative_media.infrastructure.comfyui_adapter import ComfyUIAdapter
 from app.generative_media.infrastructure.fake_generators import (
     FakeImageGeneratorAdapter,
     FakeMusicGeneratorAdapter,
@@ -52,17 +54,28 @@ def main() -> None:
         settings.music_generator,
         settings.media_directory,
     )
-    image_generator = (
-        ZImageAdapter(settings)
-        if settings.image_generator == "zimage"
-        else FakeImageGeneratorAdapter()
-    )
+    image_generator: ComfyUIAdapter | ZImageAdapter | FakeImageGeneratorAdapter
+    if settings.image_generator == "comfyui":
+        image_generator = ComfyUIAdapter(settings)
+    elif settings.image_generator == "zimage":
+        image_generator = ZImageAdapter(settings)
+    else:
+        image_generator = FakeImageGeneratorAdapter()
     music_generator = (
         AceStepAdapter(settings)
         if settings.music_generator == "acestep"
         else FakeMusicGeneratorAdapter()
     )
-    runtime = SequentialGenerationRuntime(image_generator, music_generator)
+    # ComfyUI can stay resident across backend worker restarts. Release it
+    # first if the new worker starts by processing an ACE-Step job.
+    initially_active = (
+        GenerationType.IMAGE
+        if settings.image_generator == "comfyui" and settings.music_generator == "acestep"
+        else None
+    )
+    runtime = SequentialGenerationRuntime(
+        image_generator, music_generator, initially_active=initially_active
+    )
     queue_lock = FileGenerationQueueLock(settings.gpu_queue_lock_path)
     try:
         with session_factory() as session:
@@ -79,8 +92,6 @@ def main() -> None:
                     job_id = processor.run_once()
                     if job_id is None:
                         shutdown_requested.wait(1)
-                    else:
-                        logger.info("GenerationJob procesado: %s", job_id)
             finally:
                 processor.release()
     finally:

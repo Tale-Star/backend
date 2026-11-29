@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from contextlib import nullcontext
 from multiprocessing import get_context
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +14,7 @@ import pytest
 from PIL import Image
 
 import app.generative_media.infrastructure.acestep_adapter as acestep_module
+import app.generative_media.infrastructure.prompt_translation as translation_module
 import app.generative_media.infrastructure.zimage_adapter as zimage_module
 from app.generative_media.domain.generation_job import GenerationType
 from app.generative_media.infrastructure.acestep_adapter import (
@@ -24,7 +26,7 @@ from app.generative_media.infrastructure.acestep_adapter import (
 from app.generative_media.infrastructure.generation_queue_lock import FileGenerationQueueLock
 from app.generative_media.infrastructure.generation_runtime import SequentialGenerationRuntime
 from app.generative_media.infrastructure.model_assets import LORA_ASSETS
-from app.generative_media.infrastructure.prompt_translation import _is_spanish
+from app.generative_media.infrastructure.prompt_translation import PromptTranslator, _is_spanish
 from app.generative_media.infrastructure.style_profiles import (
     StyleProfileConfiguration,
     StyleProfileRegistry,
@@ -37,6 +39,75 @@ def test_prompt_language_detection_handles_short_spanish_prompts() -> None:
     assert _is_spanish("Hola")
     assert _is_spanish("un oso pardo, ojos grandes")
     assert not _is_spanish("a little bear, large eyes")
+
+
+def test_marian_keeps_decoding_settings_and_restores_cpu_threads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    threads = 16
+    thread_changes: list[int] = []
+    imports: list[str] = []
+
+    def set_num_threads(value: int) -> None:
+        nonlocal threads
+        threads = value
+        thread_changes.append(value)
+
+    def tokenize(
+        chunk: str, *, return_tensors: str, truncation: bool, max_length: int
+    ) -> dict[str, str]:
+        assert chunk == "Un cachorro sonríe."
+        assert return_tensors == "pt"
+        assert truncation
+        assert max_length == 512
+        return {"input_ids": "tokens"}
+
+    def generate(*, input_ids: str, max_new_tokens: int, num_beams: int) -> list[str]:
+        assert threads == 2
+        assert input_ids == "tokens"
+        assert max_new_tokens == 512
+        assert num_beams == 1
+        return ["A puppy smiles."]
+
+    model = SimpleNamespace(generate=generate, eval=lambda: None)
+    model.to = lambda device: model if device == "cpu" else pytest.fail("Expected CPU")
+
+    class FakeTokenizer:
+        __call__ = staticmethod(tokenize)
+
+        def decode(self, text: str, *, skip_special_tokens: bool) -> str:
+            assert skip_special_tokens
+            return text
+
+    def fake_import(module: str) -> SimpleNamespace:
+        imports.append(module)
+        return {
+            "torch": SimpleNamespace(
+                inference_mode=nullcontext,
+                get_num_threads=lambda: threads,
+                set_num_threads=set_num_threads,
+            ),
+            "transformers": SimpleNamespace(
+                AutoTokenizer=SimpleNamespace(from_pretrained=lambda *_a, **_k: FakeTokenizer()),
+                AutoModelForSeq2SeqLM=SimpleNamespace(from_pretrained=lambda *_a, **_k: model),
+            ),
+        }[module]
+
+    monkeypatch.setattr(translation_module, "import_module", fake_import)
+    translator = PromptTranslator(Settings(_env_file=None, model_cache_directory=tmp_path))
+    assert translator.translate_if_spanish("Un cachorro sonríe.") == "A puppy smiles."
+    assert translator.translate_if_spanish("Un cachorro sonríe.") == "A puppy smiles."
+    assert imports == ["torch", "transformers"]
+
+    def failed_inference(**kwargs: object) -> list[str]:
+        raise RuntimeError("simulated inference failure")
+
+    model.generate = failed_inference
+    with pytest.raises(RuntimeError, match="simulated inference failure"):
+        translator.translate_if_spanish("Un cachorro sonríe.")
+
+    assert thread_changes == [2, 16, 2, 16, 2, 16]
+    assert threads == 16
 
 
 def test_requested_loras_are_registered_with_turbo_downloads() -> None:
